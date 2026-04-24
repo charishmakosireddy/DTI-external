@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MachineOS — Industrial Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e1a;
+  --bg2: #0f1525;
+  --bg3: #161d30;
+  --bg4: #1d2640;
+  --accent: #00d4ff;
+  --accent2: #7c3aed;
+  --accent3: #10b981;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #475569;
+  --border: rgba(255,255,255,0.07);
+  --glow: 0 0 20px rgba(0,212,255,0.15);
+  --card-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --font: 'Space Grotesk', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow-x:hidden}
+
+/* ─── BACKGROUND ─── */
+body::before{content:'';position:fixed;inset:0;background:
+  radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,212,255,0.05) 0%, transparent 60%),
+  radial-gradient(ellipse 60% 60% at 80% 80%, rgba(124,58,237,0.06) 0%, transparent 60%),
+  repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.015) 40px),
+  repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.015) 40px);
+  pointer-events:none;z-index:0}
+
+/* ─── LOGIN ─── */
+#login-screen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+#login-screen::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 70% 70% at 50% 40%,rgba(0,212,255,0.08) 0%,transparent 70%)}
+.login-card{position:relative;width:420px;background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:48px 40px;box-shadow:0 24px 80px rgba(0,0,0,0.6),0 0 0 1px rgba(0,212,255,0.1)}
+.login-logo{display:flex;align-items:center;gap:12px;margin-bottom:36px;justify-content:center}
+.login-logo-icon{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:12px;display:flex;align-items:center;justify-content:center}
+.login-logo-icon svg{width:24px;height:24px;fill:white}
+.login-logo-text{font-size:22px;font-weight:700;letter-spacing:-0.5px}
+.login-logo-text span{color:var(--accent)}
+.login-subtitle{text-align:center;color:var(--text2);font-size:13px;margin-bottom:32px}
+.login-field{margin-bottom:16px}
+.login-field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em}
+.login-field input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 16px;color:var(--text);font-size:14px;font-family:var(--font);outline:none;transition:border-color 0.2s,box-shadow 0.2s}
+.login-field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,255,0.1)}
+.login-role{display:flex;gap:10px;margin-bottom:24px}
+.role-btn{flex:1;padding:10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text2);font-size:12px;font-family:var(--font);cursor:pointer;transition:all 0.2s;font-weight:500}
+.role-btn.active{background:rgba(0,212,255,0.1);border-color:var(--accent);color:var(--accent)}
+.login-btn{width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),#0099cc);border:none;border-radius:10px;color:#0a0e1a;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;transition:all 0.2s;letter-spacing:0.03em}
+.login-btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,212,255,0.3)}
+.login-error{color:var(--danger);font-size:12px;text-align:center;margin-top:10px;display:none}
+
+/* ─── APP SHELL ─── */
+#app{display:none;position:relative;z-index:1;min-height:100vh}
+
+/* ─── SIDEBAR ─── */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:100}
+.sidebar-header{padding:24px 20px 20px;border-bottom:1px solid var(--border)}
+.sidebar-logo{display:flex;align-items:center;gap:10px}
+.sidebar-logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:9px;display:flex;align-items:center;justify-content:center}
+.sidebar-logo-icon svg{width:18px;height:18px;fill:white}
+.sidebar-logo-text{font-size:16px;font-weight:700;letter-spacing:-0.3px}
+.sidebar-logo-text span{color:var(--accent)}
+.sidebar-nav{flex:1;padding:16px 12px;overflow-y:auto}
+.nav-section-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;padding:8px 8px 4px}
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;cursor:pointer;transition:all 0.2s;margin-bottom:2px;position:relative}
+.nav-item:hover{background:var(--bg3)}
+.nav-item.active{background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.15)}
+.nav-item.active .nav-icon{color:var(--accent)}
+.nav-item.active .nav-label{color:var(--text)}
+.nav-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:16px;flex-shrink:0;color:var(--text2)}
+.nav-label{font-size:13px;font-weight:500;color:var(--text2)}
+.nav-badge{margin-left:auto;background:var(--danger);color:white;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;font-family:var(--mono)}
+.sidebar-footer{padding:16px;border-top:1px solid var(--border)}
+.user-chip{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border-radius:10px;cursor:pointer}
+.user-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),var(--accent));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white}
+.user-name{font-size:13px;font-weight:500}
+.user-role{font-size:11px;color:var(--text2)}
+.logout-btn{margin-left:auto;color:var(--text3);cursor:pointer;font-size:16px;transition:color 0.2s}
+.logout-btn:hover{color:var(--danger)}
+
+/* ─── MAIN CONTENT ─── */
+.main{margin-left:240px;min-height:100vh;padding:32px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px}
+.page-title{font-size:24px;font-weight:700;letter-spacing:-0.5px}
+.page-subtitle{font-size:13px;color:var(--text2);margin-top:2px}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.time-chip{font-family:var(--mono);font-size:13px;color:var(--accent);background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.15);padding:6px 14px;border-radius:8px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent3);box-shadow:0 0 8px var(--accent3);display:inline-block;margin-right:6px;animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* ─── MODULE PANELS ─── */
+.module-panel{display:none}
+.module-panel.active{display:block;animation:fadeIn 0.3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── CARDS ─── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:24px;box-shadow:var(--card-shadow)}
+.card-sm{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;cursor:pointer}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,0.4)}
+.stat-card::after{content:'';position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 14px 0 80px;opacity:0.08}
+.stat-card.blue::after{background:var(--accent)}
+.stat-card.purple::after{background:var(--accent2)}
+.stat-card.green::after{background:var(--accent3)}
+.stat-card.warn::after{background:var(--warn)}
+.stat-card.danger::after{background:var(--danger)}
+.stat-icon{font-size:24px;margin-bottom:12px}
+.stat-val{font-size:32px;font-weight:700;font-family:var(--mono);letter-spacing:-1px}
+.stat-val.blue{color:var(--accent)}
+.stat-val.green{color:var(--accent3)}
+.stat-val.warn{color:var(--warn)}
+.stat-val.danger{color:var(--danger)}
+.stat-val.purple{color:#a78bfa}
+.stat-label{font-size:12px;color:var(--text2);margin-top:4px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* ─── GRID LAYOUTS ─── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+@media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+/* ─── TABLE ─── */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;padding:10px 16px;border-bottom:1px solid var(--border)}
+td{padding:12px 16px;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.03)}
+tr:hover td{background:rgba(255,255,255,0.02)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px}
+.badge.on{background:rgba(16,185,129,0.15);color:var(--accent3)}
+.badge.off{background:rgba(100,116,139,0.2);color:var(--text2)}
+.badge.warn{background:rgba(245,158,11,0.15);color:var(--warn)}
+.badge.danger{background:rgba(239,68,68,0.15);color:var(--danger)}
+.badge.info{background:rgba(0,212,255,0.1);color:var(--accent)}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.dot.on{background:var(--accent3);box-shadow:0 0 6px var(--accent3)}
+.dot.off{background:var(--text3)}
+.dot.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.dot.danger{background:var(--danger);box-shadow:0 0 6px var(--danger);animation:pulse-dot 1s infinite}
+
+/* ─── PROGRESS BAR ─── */
+.progress-bar{height:6px;background:var(--bg3);border-radius:3px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;border-radius:3px;transition:width 0.5s ease}
+.progress-fill.green{background:linear-gradient(90deg,var(--accent3),#34d399)}
+.progress-fill.warn{background:linear-gradient(90deg,var(--warn),#fbbf24)}
+.progress-fill.danger{background:linear-gradient(90deg,var(--danger),#f87171)}
+
+/* ─── ALERT ITEMS ─── */
+.alert-item{display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border-radius:12px;margin-bottom:10px;border:1px solid}
+.alert-item.danger{background:rgba(239,68,68,0.06);border-color:rgba(239,68,68,0.2)}
+.alert-item.warn{background:rgba(245,158,11,0.06);border-color:rgba(245,158,11,0.2)}
+.alert-item.info{background:rgba(0,212,255,0.06);border-color:rgba(0,212,255,0.2)}
+.alert-icon{font-size:20px;flex-shrink:0;margin-top:1px}
+.alert-title{font-size:13px;font-weight:600}
+.alert-desc{font-size:12px;color:var(--text2);margin-top:2px}
+.alert-time{font-size:11px;font-family:var(--mono);color:var(--text3);margin-top:4px}
+
+/* ─── MACHINE CARDS ─── */
+.machine-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.machine-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:20px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.machine-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:16px 16px 0 0}
+.machine-card.on::before{background:linear-gradient(90deg,var(--accent3),#34d399)}
+.machine-card.off::before{background:var(--text3)}
+.machine-card.warn::before{background:linear-gradient(90deg,var(--warn),#fbbf24);animation:warn-pulse 2s infinite}
+@keyframes warn-pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+.machine-card:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,0.4)}
+.machine-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.machine-name{font-size:15px;font-weight:600}
+.machine-id{font-size:11px;font-family:var(--mono);color:var(--text3)}
+.machine-stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.machine-stat{background:var(--bg3);border-radius:8px;padding:10px 12px}
+.machine-stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em}
+.machine-stat-value{font-size:16px;font-weight:600;font-family:var(--mono);margin-top:2px}
+
+/* ─── SECTION HEADER ─── */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-title{font-size:16px;font-weight:600}
+.section-action{font-size:12px;color:var(--accent);cursor:pointer;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.15);padding:6px 14px;border-radius:8px;transition:all 0.2s;font-family:var(--font)}
+.section-action:hover{background:rgba(0,212,255,0.15)}
+
+/* ─── FORM ─── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-field{margin-bottom:16px}
+.form-field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em}
+.form-field input,.form-field select,.form-field textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;transition:border-color 0.2s}
+.form-field input:focus,.form-field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,255,0.08)}
+.form-field select option{background:var(--bg3)}
+.btn{padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;font-family:var(--font);cursor:pointer;transition:all 0.2s;border:1px solid}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#0a0e1a}
+.btn-primary:hover{background:#00bbdd;box-shadow:0 4px 16px rgba(0,212,255,0.3)}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text2)}
+.btn-ghost:hover{background:var(--bg3);color:var(--text)}
+.btn-danger{background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:var(--danger)}
+
+/* ─── TOGGLE ─── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.toggle-label{font-size:13px;font-weight:500}
+.toggle-desc{font-size:11px;color:var(--text2);margin-top:2px}
+.toggle{position:relative;width:44px;height:24px}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--bg3);border-radius:24px;cursor:pointer;transition:0.3s;border:1px solid var(--border)}
+.toggle-slider::before{content:'';position:absolute;width:18px;height:18px;left:2px;top:2px;background:var(--text3);border-radius:50%;transition:0.3s}
+.toggle input:checked+.toggle-slider{background:rgba(0,212,255,0.2);border-color:var(--accent)}
+.toggle input:checked+.toggle-slider::before{transform:translateX(20px);background:var(--accent);box-shadow:0 0 8px rgba(0,212,255,0.5)}
+
+/* ─── CHART CONTAINERS ─── */
+.chart-wrap{position:relative;height:250px}
+.chart-wrap-tall{position:relative;height:320px}
+
+/* ─── LOG ITEMS ─── */
+.log-item{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.log-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.log-text{font-size:12px;color:var(--text2);flex:1}
+.log-text strong{color:var(--text);font-weight:500}
+.log-time{font-size:11px;font-family:var(--mono);color:var(--text3);flex-shrink:0}
+
+/* ─── CLOUD STATUS ─── */
+.cloud-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:24px}
+.cloud-header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.cloud-icon{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.cloud-icon.ts{background:rgba(16,185,129,0.15)}
+.cloud-icon.fb{background:rgba(245,158,11,0.15)}
+.cloud-status-row{display:flex;align-items:center;gap:8px;font-size:13px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.cloud-val{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--accent)}
+
+/* ─── MAINTENANCE PROGRESS ─── */
+.maint-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:12px}
+.maint-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.maint-name{font-size:14px;font-weight:600}
+.maint-hours{font-size:11px;font-family:var(--mono);color:var(--text2)}
+.maint-bar-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-top:6px}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:768px){.sidebar{width:60px}.main{margin-left:60px;padding:20px}.nav-label,.sidebar-logo-text,.user-name,.user-role{display:none}.nav-item{justify-content:center}}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+/* sound wave animation */
+@keyframes soundwave{0%,100%{transform:scaleY(0.3)}50%{transform:scaleY(1)}}
+.wave-bar{width:3px;border-radius:2px;background:var(--accent3);display:inline-block;margin:0 1px;animation:soundwave 0.8s ease infinite}
+
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN SCREEN ═══════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <span class="login-logo-text">Machine<span>OS</span></span>
+    </div>
+    <p class="login-subtitle">Industrial Machine Monitoring System</p>
+    <div class="login-role">
+      <button class="role-btn active" onclick="selectRole(this,'Admin')">🛡️ Admin</button>
+      <button class="role-btn" onclick="selectRole(this,'Technician')">🔧 Technician</button>
+    </div>
+    <div class="login-field">
+      <label>Username</label>
+      <input type="text" id="login-user" placeholder="Enter username" value="admin">
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="Enter password" value="1234">
+    </div>
+    <button class="login-btn" onclick="doLogin()">Access System →</button>
+    <div class="login-error" id="login-error">Invalid credentials. Try admin / 1234</div>
+    <p style="text-align:center;font-size:11px;color:var(--text3);margin-top:20px">Demo: admin / 1234</p>
+  </div>
+</div>
+
+<!-- ═══════════════ APP SHELL ═══════════════ -->
+<div id="app">
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <span class="sidebar-logo-text">Machine<span>OS</span></span>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <div class="nav-item active" onclick="showModule('dashboard',this)"><div class="nav-icon">⬡</div><span class="nav-label">Dashboard</span></div>
+      <div class="nav-item" onclick="showModule('monitoring',this)"><div class="nav-icon">📡</div><span class="nav-label">Machine Monitor</span></div>
+      <div class="nav-item" onclick="showModule('maintenance',this)"><div class="nav-icon">🔧</div><span class="nav-label">Maintenance</span><span class="nav-badge">1</span></div>
+      <div class="nav-section-label">Analytics</div>
+      <div class="nav-item" onclick="showModule('alerts',this)"><div class="nav-icon">🔔</div><span class="nav-label">Alerts</span><span class="nav-badge">3</span></div>
+      <div class="nav-item" onclick="showModule('visualization',this)"><div class="nav-icon">📊</div><span class="nav-label">Data Viz</span></div>
+      <div class="nav-section-label">System</div>
+      <div class="nav-item" onclick="showModule('cloud',this)"><div class="nav-icon">☁️</div><span class="nav-label">Cloud / IoT</span></div>
+      <div class="nav-item" onclick="showModule('settings',this)"><div class="nav-icon">⚙️</div><span class="nav-label">Settings</span></div>
+      <div class="nav-item" onclick="showModule('history',this)"><div class="nav-icon">📜</div><span class="nav-label">History & Logs</span></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="user-av">AD</div>
+        <div><div class="user-name" id="user-name">Admin</div><div class="user-role" id="user-role-label">Administrator</div></div>
+        <span class="logout-btn" onclick="doLogout()" title="Logout">⏻</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="page-title">Dashboard</div>
+        <div class="page-subtitle" id="page-subtitle">System overview & real-time status</div>
+      </div>
+      <div class="topbar-right">
+        <span><span class="status-dot"></span><span style="font-size:12px;color:var(--text2)">Live</span></span>
+        <div class="time-chip" id="live-clock">--:--:--</div>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD ── -->
+    <div id="mod-dashboard" class="module-panel active">
+      <div class="stat-grid">
+        <div class="stat-card blue" onclick="showModule('monitoring',null)">
+          <div class="stat-icon">🏭</div>
+          <div class="stat-val blue">5</div>
+          <div class="stat-label">Total Machines</div>
+          <div class="stat-sub">All registered units</div>
+        </div>
+        <div class="stat-card green" onclick="showModule('monitoring',null)">
+          <div class="stat-icon">⚡</div>
+          <div class="stat-val green">2</div>
+          <div class="stat-label">Running Now</div>
+          <div class="stat-sub">Active &amp; operational</div>
+        </div>
+        <div class="stat-card warn" onclick="showModule('maintenance',null)">
+          <div class="stat-icon">🔧</div>
+          <div class="stat-val warn">1</div>
+          <div class="stat-label">Needs Maintenance</div>
+          <div class="stat-sub">Threshold reached</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-icon">⏱️</div>
+          <div class="stat-val purple">347h</div>
+          <div class="stat-label">Total Usage Today</div>
+          <div class="stat-sub">All machines combined</div>
+        </div>
+        <div class="stat-card danger" onclick="showModule('alerts',null)">
+          <div class="stat-icon">🚨</div>
+          <div class="stat-val danger">3</div>
+          <div class="stat-label">Active Alerts</div>
+          <div class="stat-sub">Require attention</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-header"><span class="section-title">Machine Status Overview</span></div>
+          <div id="dash-machine-list"></div>
+        </div>
+        <div class="card">
+          <div class="section-header"><span class="section-title">24h Usage Trend</span></div>
+          <div class="chart-wrap"><canvas id="dashTrendChart"></canvas></div>
+        </div>
+      </div>
+      <div style="margin-top:20px">
+        <div class="card">
+          <div class="section-header"><span class="section-title">Recent Alerts</span></div>
+          <div id="dash-alerts"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MONITORING ── -->
+    <div id="mod-monitoring" class="module-panel">
+      <div class="section-header">
+        <span class="section-title">All Machines</span>
+        <div style="display:flex;gap:8px">
+          <select id="filter-status" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-family:var(--font);font-size:12px" onchange="renderMachineCards()">
+            <option value="all">All Status</option>
+            <option value="ON">Running</option>
+            <option value="OFF">Offline</option>
+            <option value="WARN">Warning</option>
+          </select>
+          <button class="section-action" onclick="showAddMachineForm()">+ Add Machine</button>
+        </div>
+      </div>
+      <div class="machine-grid" id="machine-grid"></div>
+      <div id="machine-detail-panel" style="display:none;margin-top:20px"></div>
+    </div>
+
+    <!-- ── MAINTENANCE ── -->
+    <div id="mod-maintenance" class="module-panel">
+      <div class="section-header">
+        <span class="section-title">Maintenance Tracker</span>
+        <button class="section-action" onclick="resetAllMaint()">Reset All Counters</button>
+      </div>
+      <div id="maint-list"></div>
+      <div style="margin-top:24px" class="card">
+        <div class="section-header"><span class="section-title">Schedule Maintenance</span></div>
+        <div class="form-grid">
+          <div class="form-field"><label>Machine</label>
+            <select id="sched-machine"><option>CNC-Mill-01</option><option>Lathe-02</option><option>Drill-03</option><option>Grinder-04</option><option>Welder-05</option></select>
+          </div>
+          <div class="form-field"><label>Type</label>
+            <select><option>Preventive</option><option>Corrective</option><option>Predictive</option></select>
+          </div>
+          <div class="form-field"><label>Scheduled Date</label><input type="date"></div>
+          <div class="form-field"><label>Assigned Technician</label><input type="text" placeholder="Name or ID"></div>
+        </div>
+        <button class="btn btn-primary" onclick="schedNotif()">Schedule →</button>
+      </div>
+    </div>
+
+    <!-- ── ALERTS ── -->
+    <div id="mod-alerts" class="module-panel">
+      <div class="section-header">
+        <span class="section-title">Active Alerts</span>
+        <button class="section-action" onclick="clearAlerts()">Clear All</button>
+      </div>
+      <div id="alert-list"></div>
+      <div style="margin-top:24px" class="grid-2">
+        <div class="card">
+          <div class="section-header"><span class="section-title">Alert Settings</span></div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Sound Alerts</div><div class="toggle-desc">Audible buzzer on new alerts</div></div>
+            <label class="toggle"><input type="checkbox" id="sound-toggle" checked onchange="toggleSound()"><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Desktop Notifications</div><div class="toggle-desc">Browser push notifications</div></div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Overuse Warning</div><div class="toggle-desc">Alert at 90% usage threshold</div></div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div style="margin-top:16px" id="sound-indicator" style="display:none">
+            <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Sound Preview</div>
+            <div>
+              <span class="wave-bar" style="height:12px;animation-delay:0s"></span>
+              <span class="wave-bar" style="height:20px;animation-delay:0.1s"></span>
+              <span class="wave-bar" style="height:16px;animation-delay:0.2s"></span>
+              <span class="wave-bar" style="height:24px;animation-delay:0.3s"></span>
+              <span class="wave-bar" style="height:14px;animation-delay:0.4s"></span>
+              <span class="wave-bar" style="height:20px;animation-delay:0.15s"></span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-header"><span class="section-title">Alert Statistics</span></div>
+          <div class="chart-wrap"><canvas id="alertChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── VISUALIZATION ── -->
+    <div id="mod-visualization" class="module-panel">
+      <div class="section-header">
+        <span class="section-title">Analytics & Reports</span>
+        <div style="display:flex;gap:8px">
+          <button class="section-action" onclick="switchReport('daily')" id="btn-daily">Daily</button>
+          <button class="btn btn-ghost" style="font-size:12px;padding:6px 14px" onclick="switchReport('weekly')" id="btn-weekly">Weekly</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-header"><span class="section-title">Usage Hours — All Machines</span></div>
+          <div class="chart-wrap-tall"><canvas id="usageBarChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="section-header"><span class="section-title">Machine Health Score</span></div>
+          <div class="chart-wrap-tall"><canvas id="radarChart"></canvas></div>
+        </div>
+      </div>
+      <div style="margin-top:20px" class="card">
+        <div class="section-header"><span class="section-title">Real-time Usage Timeline</span></div>
+        <div class="chart-wrap-tall"><canvas id="lineChart"></canvas></div>
+      </div>
+      <div style="margin-top:20px" class="grid-3">
+        <div class="card-sm" style="text-align:center"><div style="font-size:28px;font-weight:700;color:var(--accent);font-family:var(--mono)">94.2%</div><div style="font-size:12px;color:var(--text2);margin-top:4px">Overall Uptime</div></div>
+        <div class="card-sm" style="text-align:center"><div style="font-size:28px;font-weight:700;color:var(--accent3);font-family:var(--mono)">347h</div><div style="font-size:12px;color:var(--text2);margin-top:4px">Total Hours Today</div></div>
+        <div class="card-sm" style="text-align:center"><div style="font-size:28px;font-weight:700;color:var(--warn);font-family:var(--mono)">2.1x</div><div style="font-size:12px;color:var(--text2);margin-top:4px">Efficiency Ratio</div></div>
+      </div>
+    </div>
+
+    <!-- ── CLOUD ── -->
+    <div id="mod-cloud" class="module-panel">
+      <div class="grid-2">
+        <div class="cloud-card">
+          <div class="cloud-header">
+            <div class="cloud-icon ts">📈</div>
+            <div><div style="font-size:16px;font-weight:600">ThingSpeak</div><div style="font-size:12px;color:var(--text2);margin-top:2px">IoT Data Platform</div></div>
+            <span class="badge on" style="margin-left:auto">● Connected</span>
+          </div>
+          <div class="cloud-status-row"><span>Channel ID</span><span class="cloud-val">2847361</span></div>
+          <div class="cloud-status-row"><span>API Key</span><span class="cloud-val">••••••••WXYZ</span></div>
+          <div class="cloud-status-row"><span>Last Sync</span><span class="cloud-val">2s ago</span></div>
+          <div class="cloud-status-row"><span>Data Points Today</span><span class="cloud-val">14,832</span></div>
+          <div class="cloud-status-row"><span>Update Interval</span><span class="cloud-val">15s</span></div>
+          <button class="btn btn-primary" style="margin-top:16px;width:100%" onclick="syncCloud('ThingSpeak')">Sync Now →</button>
+        </div>
+        <div class="cloud-card">
+          <div class="cloud-header">
+            <div class="cloud-icon fb">🔥</div>
+            <div><div style="font-size:16px;font-weight:600">Firebase</div><div style="font-size:12px;color:var(--text2);margin-top:2px">Realtime Database</div></div>
+            <span class="badge warn" style="margin-left:auto">⚠ Syncing</span>
+          </div>
+          <div class="cloud-status-row"><span>Project ID</span><span class="cloud-val">machine-os-prod</span></div>
+          <div class="cloud-status-row"><span>Auth Token</span><span class="cloud-val">••••••••ABCD</span></div>
+          <div class="cloud-status-row"><span>Last Sync</span><span class="cloud-val">47s ago</span></div>
+          <div class="cloud-status-row"><span>DB Size Used</span><span class="cloud-val">1.2 GB</span></div>
+          <div class="cloud-status-row"><span>Realtime Listeners</span><span class="cloud-val">5 active</span></div>
+          <button class="btn btn-ghost" style="margin-top:16px;width:100%" onclick="syncCloud('Firebase')">Reconnect →</button>
+        </div>
+      </div>
+      <div style="margin-top:20px" class="card">
+        <div class="section-header"><span class="section-title">ESP32 Device Status</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Device ID</th><th>Machine</th><th>IP Address</th><th>Signal</th><th>Last Ping</th><th>Status</th></tr></thead>
+            <tbody id="esp32-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SETTINGS ── -->
+    <div id="mod-settings" class="module-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-header"><span class="section-title">Maintenance Limits</span></div>
+          <div id="maint-limits-list"></div>
+        </div>
+        <div class="card">
+          <div class="section-header"><span class="section-title">System Preferences</span></div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Buzzer / Alarm</div><div class="toggle-desc">Hardware buzzer on alert</div></div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Auto-reset Counters</div><div class="toggle-desc">Reset after maintenance logged</div></div>
+            <label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Cloud Sync</div><div class="toggle-desc">Sync data every 15 seconds</div></div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Dark Mode</div><div class="toggle-desc">Industrial dark interface</div></div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:20px" class="card">
+        <div class="section-header"><span class="section-title">Add / Remove Machine</span></div>
+        <div class="form-grid">
+          <div class="form-field"><label>Machine Name</label><input type="text" id="new-machine-name" placeholder="e.g. Plasma-06"></div>
+          <div class="form-field"><label>Machine ID</label><input type="text" id="new-machine-id" placeholder="e.g. MCH-006"></div>
+          <div class="form-field"><label>Maintenance Limit (hours)</label><input type="number" id="new-machine-limit" placeholder="500"></div>
+          <div class="form-field"><label>Location</label><input type="text" placeholder="e.g. Bay C"></div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-primary" onclick="addMachine()">Add Machine →</button>
+          <button class="btn btn-ghost" onclick="showModule('monitoring',null)">View All Machines</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── HISTORY ── -->
+    <div id="mod-history" class="module-panel">
+      <div class="section-header">
+        <span class="section-title">History & Logs</span>
+        <div style="display:flex;gap:8px">
+          <select style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-family:var(--font);font-size:12px" onchange="filterHistory(this.value)">
+            <option value="all">All Events</option>
+            <option value="usage">Usage</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="alert">Alerts</option>
+          </select>
+          <button class="section-action" onclick="exportCSV()">Export CSV ↓</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Timestamp</th><th>Machine</th><th>Event</th><th>Details</th><th>User</th><th>Type</th></tr></thead>
+            <tbody id="history-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const USERS = {admin:{pass:'1234',role:'Administrator'},tech:{pass:'tech1',role:'Technician'}};
+
+let machines = [
+  {id:'MCH-001',name:'CNC-Mill-01',status:'ON',hours:312,limit:500,lastUpdate:'2s ago',location:'Bay A',health:88},
+  {id:'MCH-002',name:'Lathe-02',status:'ON',hours:487,limit:500,lastUpdate:'5s ago',location:'Bay A',health:72},
+  {id:'MCH-003',name:'Drill-03',status:'WARN',hours:498,limit:500,lastUpdate:'1m ago',location:'Bay B',health:45},
+  {id:'MCH-004',name:'Grinder-04',status:'OFF',hours:210,limit:500,lastUpdate:'3h ago',location:'Bay B',health:95},
+  {id:'MCH-005',name:'Welder-05',status:'OFF',hours:89,limit:300,lastUpdate:'1d ago',location:'Bay C',health:99},
+];
+
+let alerts = [
+  {type:'danger',icon:'🚨',title:'Maintenance Required — Drill-03',desc:'Usage reached 498/500 hours. Immediate maintenance required.',time:'2 min ago'},
+  {type:'warn',icon:'⚠️',title:'Overuse Warning — Lathe-02',desc:'Running at 97.4% of maintenance limit. Schedule soon.',time:'15 min ago'},
+  {type:'info',icon:'ℹ️',title:'Cloud Sync Delay — Firebase',desc:'Last successful sync was 47 seconds ago.',time:'47 sec ago'},
+  {type:'warn',icon:'🌡️',title:'Temperature High — CNC-Mill-01',desc:'Operating above recommended temperature range.',time:'1 hr ago'},
+];
+
+let logs = [
+  {time:'2025-03-31 14:23',machine:'Drill-03',event:'Alert Triggered',details:'Usage limit reached (500h)',user:'System',type:'alert'},
+  {time:'2025-03-31 13:45',machine:'Lathe-02',event:'Usage Update',details:'Hours: 487 / 500',user:'System',type:'usage'},
+  {time:'2025-03-31 12:00',machine:'CNC-Mill-01',event:'Maintenance Done',details:'Oil changed, filter replaced',user:'tech',type:'maintenance'},
+  {time:'2025-03-31 09:30',machine:'Grinder-04',event:'Machine Started',details:'Shift start',user:'admin',type:'usage'},
+  {time:'2025-03-31 08:00',machine:'Welder-05',event:'Machine Stopped',details:'End of shift',user:'admin',type:'usage'},
+  {time:'2025-03-30 17:00',machine:'Drill-03',event:'Maintenance Logged',details:'Bit replaced',user:'tech',type:'maintenance'},
+  {time:'2025-03-30 15:22',machine:'CNC-Mill-01',event:'Alert Cleared',details:'Resolved by admin',user:'admin',type:'alert'},
+  {time:'2025-03-30 11:10',machine:'Lathe-02',event:'Usage Update',details:'Hours: 460 / 500',user:'System',type:'usage'},
+];
+
+let charts = {};
+let currentRole = 'Admin';
+
+// ═══════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════
+function selectRole(el,role){
+  document.querySelectorAll('.role-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  currentRole = role;
+}
+function doLogin(){
+  const u = document.getElementById('login-user').value.trim().toLowerCase();
+  const p = document.getElementById('login-pass').value;
+  if(USERS[u] && USERS[u].pass === p){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    document.getElementById('user-av').textContent = u.slice(0,2).toUpperCase();
+    document.getElementById('user-name').textContent = u.charAt(0).toUpperCase()+u.slice(1);
+    document.getElementById('user-role-label').textContent = USERS[u].role;
+    initApp();
+  } else {
+    document.getElementById('login-error').style.display='block';
+  }
+}
+function doLogout(){
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  destroyCharts();
+}
+
+// ═══════════════════════════════════════════
+// MODULE NAVIGATION
+// ═══════════════════════════════════════════
+const moduleInfo = {
+  dashboard:{title:'Dashboard',sub:'System overview & real-time status'},
+  monitoring:{title:'Machine Monitor',sub:'Live data from all registered machines'},
+  maintenance:{title:'Maintenance',sub:'Track usage limits and schedule servicing'},
+  alerts:{title:'Alerts & Notifications',sub:'Warnings and system notifications'},
+  visualization:{title:'Data Visualization',sub:'Charts, trends and analytics reports'},
+  cloud:{title:'Cloud Integration',sub:'ThingSpeak & Firebase IoT connectivity'},
+  settings:{title:'Settings',sub:'System configuration and machine management'},
+  history:{title:'History & Logs',sub:'Complete audit trail and usage records'},
+};
+function showModule(id, navEl){
+  document.querySelectorAll('.module-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('mod-'+id).classList.add('active');
+  if(navEl){
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    navEl.classList.add('active');
+  } else {
+    document.querySelectorAll('.nav-item').forEach(n=>{
+      if(n.getAttribute('onclick')&&n.getAttribute('onclick').includes("'"+id+"'")) n.classList.add('active');
+    });
+  }
+  const info = moduleInfo[id];
+  document.getElementById('page-title').textContent = info.title;
+  document.getElementById('page-subtitle').textContent = info.sub;
+  renderModule(id);
+}
+
+function renderModule(id){
+  if(id==='dashboard') renderDashboard();
+  if(id==='monitoring') renderMachineCards();
+  if(id==='maintenance') renderMaintenance();
+  if(id==='alerts') renderAlerts();
+  if(id==='visualization') renderVisualization();
+  if(id==='cloud') renderCloud();
+  if(id==='settings') renderSettings();
+  if(id==='history') renderHistory('all');
+}
+
+// ═══════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════
+function renderDashboard(){
+  // machine list
+  const el = document.getElementById('dash-machine-list');
+  el.innerHTML = machines.map(m=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer" onclick="showModule('monitoring',null)">
+      <span class="dot ${m.status==='ON'?'on':m.status==='WARN'?'warn':'off'}"></span>
+      <span style="font-size:13px;font-weight:500;flex:1">${m.name}</span>
+      <span style="font-family:var(--mono);font-size:12px;color:var(--text2)">${m.hours}h</span>
+      <span class="badge ${m.status==='ON'?'on':m.status==='WARN'?'warn':'off'}">${m.status==='ON'?'Running':m.status==='WARN'?'Warning':'Offline'}</span>
+    </div>`).join('');
+
+  // alerts preview
+  document.getElementById('dash-alerts').innerHTML = alerts.slice(0,3).map(a=>`
+    <div class="alert-item ${a.type}">
+      <span class="alert-icon">${a.icon}</span>
+      <div><div class="alert-title">${a.title}</div><div class="alert-desc">${a.desc}</div><div class="alert-time">${a.time}</div></div>
+    </div>`).join('');
+
+  // trend chart
+  destroyChart('dashTrend');
+  const labels = Array.from({length:24},(_,i)=>`${i}:00`);
+  const data = labels.map(()=>Math.floor(Math.random()*4)+1);
+  charts['dashTrend'] = new Chart(document.getElementById('dashTrendChart').getContext('2d'),{
+    type:'line',
+    data:{labels,datasets:[{label:'Active Machines',data,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.08)',tension:0.4,fill:true,pointRadius:0}]},
+    options:chartOpts({yMax:6})
+  });
+}
+
+// ═══════════════════════════════════════════
+// MONITORING
+// ═══════════════════════════════════════════
+function renderMachineCards(){
+  const filter = (document.getElementById('filter-status')||{value:'all'}).value;
+  const filtered = filter==='all'?machines:machines.filter(m=>m.status===filter);
+  document.getElementById('machine-grid').innerHTML = filtered.map((m,i)=>`
+    <div class="machine-card ${m.status==='ON'?'on':m.status==='WARN'?'warn':'off'}" onclick="showMachineDetail(${machines.indexOf(m)})">
+      <div class="machine-card-header">
+        <div>
+          <div class="machine-name">${m.name}</div>
+          <div class="machine-id">${m.id} · ${m.location}</div>
+        </div>
+        <span class="badge ${m.status==='ON'?'on':m.status==='WARN'?'warn':'off'}">
+          <span class="dot ${m.status==='ON'?'on':m.status==='WARN'?'warn':'off'}"></span>
+          ${m.status==='ON'?'Running':m.status==='WARN'?'Warning':'Offline'}
+        </span>
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text2)">
+          <span>Usage</span><span style="font-family:var(--mono)">${m.hours}h / ${m.limit}h</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill ${m.hours/m.limit>0.9?'danger':m.hours/m.limit>0.7?'warn':'green'}" style="width:${Math.min(100,Math.round(m.hours/m.limit*100))}%"></div></div>
+        <div style="font-size:10px;color:var(--text3);text-align:right;margin-top:2px">${Math.round(m.hours/m.limit*100)}% of limit</div>
+      </div>
+      <div class="machine-stat-row">
+        <div class="machine-stat"><div class="machine-stat-label">Health</div><div class="machine-stat-value" style="color:${m.health>80?'var(--accent3)':m.health>50?'var(--warn)':'var(--danger)'}">${m.health}%</div></div>
+        <div class="machine-stat"><div class="machine-stat-label">Last Update</div><div class="machine-stat-value" style="font-size:12px;color:var(--text2)">${m.lastUpdate}</div></div>
+      </div>
+    </div>`).join('');
+}
+
+function showMachineDetail(idx){
+  const m = machines[idx];
+  const pct = Math.round(m.hours/m.limit*100);
+  const panel = document.getElementById('machine-detail-panel');
+  panel.style.display='block';
+  panel.innerHTML = `
+    <div class="card">
+      <div class="section-header">
+        <span class="section-title">📟 ${m.name} — Detail View</span>
+        <button class="btn btn-ghost" style="font-size:12px;padding:6px 14px" onclick="document.getElementById('machine-detail-panel').style.display='none'">✕ Close</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px">
+        <div>
+          <div class="form-grid">
+            <div class="card-sm"><div style="font-size:11px;color:var(--text3)">Machine ID</div><div style="font-family:var(--mono);margin-top:4px">${m.id}</div></div>
+            <div class="card-sm"><div style="font-size:11px;color:var(--text3)">Location</div><div style="margin-top:4px">${m.location}</div></div>
+            <div class="card-sm"><div style="font-size:11px;color:var(--text3)">Usage Hours</div><div style="font-family:var(--mono);margin-top:4px;font-size:20px;font-weight:700;color:var(--accent)">${m.hours}h</div></div>
+            <div class="card-sm"><div style="font-size:11px;color:var(--text3)">Health Score</div><div style="font-size:20px;font-weight:700;margin-top:4px;color:${m.health>80?'var(--accent3)':m.health>50?'var(--warn)':'var(--danger)'}">${m.health}%</div></div>
+          </div>
+          <div style="margin-top:16px">
+            <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Usage to Maintenance Limit</div>
+            <div class="progress-bar" style="height:10px"><div class="progress-fill ${pct>90?'danger':pct>70?'warn':'green'}" style="width:${pct}%"></div></div>
+            <div style="font-size:11px;color:var(--text3);text-align:right;margin-top:4px">${m.hours} / ${m.limit} hrs (${pct}%)</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:16px">
+            <button class="btn btn-primary" onclick="toggleMachine(${idx})">Toggle ${m.status==='OFF'?'ON':'OFF'}</button>
+            <button class="btn btn-ghost" onclick="resetMachine(${idx})">Reset Counter</button>
+          </div>
+        </div>
+        <div><canvas id="detail-chart-${idx}" height="220"></canvas></div>
+      </div>
+    </div>`;
+  // mini usage chart
+  setTimeout(()=>{
+    const ctx = document.getElementById(`detail-chart-${idx}`);
+    if(ctx){
+      new Chart(ctx.getContext('2d'),{
+        type:'bar',
+        data:{
+          labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+          datasets:[{label:'Hours Used',data:[8,7,9,6,8,4,5].map(v=>v+Math.floor(Math.random()*3)),backgroundColor:'rgba(0,212,255,0.3)',borderColor:'var(--accent)',borderWidth:1,borderRadius:4}]
+        },
+        options:chartOpts({yMax:12})
+      });
+    }
+  },100);
+}
+
+function toggleMachine(idx){
+  machines[idx].status = machines[idx].status==='OFF'?'ON':'OFF';
+  showMachineDetail(idx);
+  renderMachineCards();
+}
+function resetMachine(idx){
+  machines[idx].hours=0;
+  showMachineDetail(idx);
+  renderMachineCards();
+  alert(`Counter reset for ${machines[idx].name}`);
+}
+function showAddMachineForm(){showModule('settings',null);}
+
+// ═══════════════════════════════════════════
+// MAINTENANCE
+// ═══════════════════════════════════════════
+function renderMaintenance(){
+  document.getElementById('maint-list').innerHTML = machines.map((m,i)=>{
+    const pct=Math.round(m.hours/m.limit*100);
+    const cls=pct>90?'danger':pct>70?'warn':'green';
+    return `<div class="maint-card">
+      <div class="maint-header">
+        <div>
+          <div class="maint-name">${m.name}</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">${m.id} · ${m.location}</div>
+        </div>
+        <div style="text-align:right">
+          <span class="badge ${cls==='danger'?'danger':cls==='warn'?'warn':'on'}">${pct>90?'🚨 Critical':pct>70?'⚠ Monitor':'✅ OK'}</span>
+          <div style="margin-top:6px;display:flex;gap:6px;justify-content:flex-end">
+            <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="resetMaintCounter(${i})">Reset</button>
+            ${pct>70?`<button class="btn btn-danger" style="font-size:11px;padding:4px 10px" onclick="schedMaint('${m.name}')">Schedule</button>`:''}
+          </div>
+        </div>
+      </div>
+      <div class="progress-bar" style="height:8px"><div class="progress-fill ${cls}" style="width:${pct}%"></div></div>
+      <div class="maint-bar-label"><span>${m.hours} hours used</span><span>Limit: ${m.limit}h (${pct}%)</span></div>
+    </div>`;
+  }).join('');
+}
+function resetMaintCounter(i){
+  machines[i].hours=0;
+  logs.unshift({time:new Date().toLocaleString(),machine:machines[i].name,event:'Counter Reset',details:'Post-maintenance reset',user:'admin',type:'maintenance'});
+  renderMaintenance();
+}
+function resetAllMaint(){machines.forEach((_,i)=>machines[i].hours=0);renderMaintenance();}
+function schedMaint(name){alert(`Maintenance scheduled for ${name}. Notification sent.`);}
+function schedNotif(){alert('Maintenance scheduled successfully!');}
+
+// ═══════════════════════════════════════════
+// ALERTS
+// ═══════════════════════════════════════════
+function renderAlerts(){
+  document.getElementById('alert-list').innerHTML = alerts.length
+    ? alerts.map((a,i)=>`<div class="alert-item ${a.type}"><span class="alert-icon">${a.icon}</span><div style="flex:1"><div class="alert-title">${a.title}</div><div class="alert-desc">${a.desc}</div><div class="alert-time">${a.time}</div></div><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px;flex-shrink:0" onclick="dismissAlert(${i})">Dismiss</button></div>`).join('')
+    : '<div style="text-align:center;padding:40px;color:var(--text3)">✅ No active alerts</div>';
+  
+  destroyChart('alertDonut');
+  charts['alertDonut'] = new Chart(document.getElementById('alertChart').getContext('2d'),{
+    type:'doughnut',
+    data:{
+      labels:['Critical','Warning','Info'],
+      datasets:[{data:[1,2,1],backgroundColor:['rgba(239,68,68,0.7)','rgba(245,158,11,0.7)','rgba(0,212,255,0.7)'],borderColor:['#ef4444','#f59e0b','#00d4ff'],borderWidth:1}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw}`}}},cutout:'65%'}
+  });
+}
+function dismissAlert(i){alerts.splice(i,1);renderAlerts();}
+function clearAlerts(){alerts=[];renderAlerts();}
+function toggleSound(){document.getElementById('sound-indicator').style.display=document.getElementById('sound-toggle').checked?'block':'none';}
+
+// ═══════════════════════════════════════════
+// VISUALIZATION
+// ═══════════════════════════════════════════
+function renderVisualization(){
+  destroyChart('usageBar');destroyChart('radar');destroyChart('line');
+  
+  charts['usageBar'] = new Chart(document.getElementById('usageBarChart').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:machines.map(m=>m.name),
+      datasets:[
+        {label:'Used Hours',data:machines.map(m=>m.hours),backgroundColor:'rgba(0,212,255,0.5)',borderColor:'#00d4ff',borderWidth:1,borderRadius:6},
+        {label:'Limit',data:machines.map(m=>m.limit),backgroundColor:'rgba(124,58,237,0.2)',borderColor:'#7c3aed',borderWidth:1,borderRadius:6}
+      ]
+    },
+    options:chartOpts({yMax:600})
+  });
+
+  charts['radar'] = new Chart(document.getElementById('radarChart').getContext('2d'),{
+    type:'radar',
+    data:{
+      labels:['Uptime','Health','Efficiency','Reliability','Maintenance'],
+      datasets:machines.slice(0,3).map((m,i)=>({
+        label:m.name,
+        data:[m.health,100-Math.round(m.hours/m.limit*100),80+i*5,75+i*8,90-i*10],
+        borderColor:['#00d4ff','#7c3aed','#10b981'][i],
+        backgroundColor:['rgba(0,212,255,0.1)','rgba(124,58,237,0.1)','rgba(16,185,129,0.1)'][i],
+        pointBackgroundColor:['#00d4ff','#7c3aed','#10b981'][i],
+      }))
+    },
+    options:{responsive:true,maintainAspectRatio:false,scales:{r:{ticks:{display:false},grid:{color:'rgba(255,255,255,0.05)'},pointLabels:{color:'#94a3b8',font:{size:11}},angleLines:{color:'rgba(255,255,255,0.05)'}}},plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11}}}}}
+  });
+
+  const hours = Array.from({length:12},(_,i)=>`${8+i}:00`);
+  charts['line'] = new Chart(document.getElementById('lineChart').getContext('2d'),{
+    type:'line',
+    data:{
+      labels:hours,
+      datasets:machines.slice(0,3).map((m,i)=>({
+        label:m.name,
+        data:hours.map(()=>Math.floor(Math.random()*3)+(m.status==='ON'?1:0)),
+        borderColor:['#00d4ff','#7c3aed','#10b981'][i],
+        backgroundColor:'transparent',
+        tension:0.4,pointRadius:3,
+      }))
+    },
+    options:chartOpts({yMax:4})
+  });
+}
+function switchReport(type){
+  document.getElementById('btn-daily').className = type==='daily'?'section-action':'btn btn-ghost';
+  document.getElementById('btn-daily').style.cssText = type==='daily'?'':'font-size:12px;padding:6px 14px';
+  document.getElementById('btn-weekly').className = type==='weekly'?'section-action':'btn btn-ghost';
+  document.getElementById('btn-weekly').style.cssText = type==='weekly'?'':'font-size:12px;padding:6px 14px';
+  renderVisualization();
+}
+
+// ═══════════════════════════════════════════
+// CLOUD
+// ═══════════════════════════════════════════
+function renderCloud(){
+  document.getElementById('esp32-table').innerHTML = machines.map(m=>`
+    <tr>
+      <td style="font-family:var(--mono);color:var(--accent)">ESP-${m.id.split('-')[1]}</td>
+      <td>${m.name}</td>
+      <td style="font-family:var(--mono);color:var(--text2)">192.168.1.${10+machines.indexOf(m)}</td>
+      <td><div class="progress-bar" style="width:80px;display:inline-block"><div class="progress-fill green" style="width:${60+Math.random()*40|0}%"></div></div></td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text3)">${['2s','5s','12s','3m','1d'][machines.indexOf(m)]} ago</td>
+      <td><span class="badge ${m.status==='ON'?'on':m.status==='WARN'?'warn':'off'}">${m.status==='ON'?'Active':m.status==='WARN'?'Warning':'Offline'}</span></td>
+    </tr>`).join('');
+}
+function syncCloud(name){alert(`Syncing with ${name}... Done! ✓`);}
+
+// ═══════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════
+function renderSettings(){
+  document.getElementById('maint-limits-list').innerHTML = machines.map((m,i)=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04)">
+      <span style="font-size:13px;font-weight:500;flex:1">${m.name}</span>
+      <input type="number" value="${m.limit}" style="width:90px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-size:13px;font-family:var(--font)" onchange="machines[${i}].limit=this.value">
+      <span style="font-size:11px;color:var(--text3)">hrs</span>
+    </div>`).join('');
+}
+function addMachine(){
+  const name = document.getElementById('new-machine-name').value.trim();
+  const id = document.getElementById('new-machine-id').value.trim();
+  const limit = parseInt(document.getElementById('new-machine-limit').value)||500;
+  if(!name||!id){alert('Please enter name and ID');return;}
+  machines.push({id,name,status:'OFF',hours:0,limit,lastUpdate:'just now',location:'Bay D',health:100});
+  alert(`Machine "${name}" added!`);
+  document.getElementById('new-machine-name').value='';
+  document.getElementById('new-machine-id').value='';
+  document.getElementById('new-machine-limit').value='';
+}
+
+// ═══════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════
+function renderHistory(filter){
+  const data = filter==='all'?logs:logs.filter(l=>l.type===filter);
+  document.getElementById('history-table').innerHTML = data.map(l=>`
+    <tr>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text3)">${l.time}</td>
+      <td style="font-weight:500">${l.machine}</td>
+      <td>${l.event}</td>
+      <td style="color:var(--text2)">${l.details}</td>
+      <td style="font-family:var(--mono);font-size:11px">${l.user}</td>
+      <td><span class="badge ${l.type==='alert'?'danger':l.type==='maintenance'?'info':'on'}">${l.type}</span></td>
+    </tr>`).join('');
+}
+function filterHistory(val){renderHistory(val);}
+function exportCSV(){
+  const rows = [['Timestamp','Machine','Event','Details','User','Type'],...logs.map(l=>[l.time,l.machine,l.event,l.details,l.user,l.type])];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download = 'machine-os-logs.csv';
+  a.click();
+}
+
+// ═══════════════════════════════════════════
+// CHART UTILS
+// ═══════════════════════════════════════════
+function chartOpts({yMax}={}){
+  return {responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11},boxWidth:10}}},scales:{x:{ticks:{color:'#475569',font:{size:10}},grid:{color:'rgba(255,255,255,0.03)'}},y:{ticks:{color:'#475569',font:{size:10}},grid:{color:'rgba(255,255,255,0.05)'},max:yMax}}};
+}
+function destroyChart(key){if(charts[key]){charts[key].destroy();delete charts[key];}}
+function destroyCharts(){Object.keys(charts).forEach(k=>destroyChart(k));}
+
+// ═══════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════
+function updateClock(){
+  document.getElementById('live-clock').textContent = new Date().toLocaleTimeString();
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+function initApp(){
+  updateClock();
+  setInterval(updateClock,1000);
+  renderDashboard();
+  // simulate live updates
+  setInterval(()=>{
+    machines.forEach(m=>{if(m.status==='ON')m.hours=Math.min(m.limit,m.hours+0.001);});
+  },3000);
+}
+
+// Enter key on login
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('login-screen').style.display!=='none')doLogin();});
+</script>
+</body>
+</html>
